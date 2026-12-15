@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Builds the wallpaper surface probe (tests/guest/wallpapersurf.m, issue #2131) with Xcode 27 and
+# keeps the binary as an artifact. By hand only: nothing runs it on a push or a pull request.
+name: probe-wallpaper
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: Xcode
+        run: xcrun --sdk iphoneos --show-sdk-version
+      - name: Build
+        run: |
+          mkdir -p build/guest
+          xcrun -sdk iphoneos clang -arch arm64e -miphoneos-version-min=27.0 -O1 -g -fobjc-arc \
+            -framework Foundation -framework IOKit -framework Metal -framework IOSurface \
+            -framework CoreVideo tests/guest/wallpapersurf.m -o build/guest/wallpapersurf
+          file build/guest/wallpapersurf
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wallpapersurf
+          path: build/guest/wallpapersurf
+          if-no-files-found: error
