@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Diagnostic build only, on the branch try/camera-4005 (upstream/main plus pull request 4005):
+# builds the guest camera provider (scripts/build-camera.sh, which compiles guest/camera/provider.m,
+# preview-layer.m and encoder.m) on Codemagic's macOS machines, because Xcode's iOS SDK is the
+# only thing that builds it, and keeps build/camera/ISP.mediacapture as an artifact. Nothing else
+# is built here: ikernel, fwprep and the app are built on the host (docs/BUILD_INSTRUCTIONS.md).
+# Started by hand only (no triggering events).
+workflows:
+  camera-provider:
+    name: camera-provider
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    environment:
+      xcode: 27.3
+    triggering:
+      events: []
+    scripts:
+      - name: Xcode
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Camera provider
+        script: |
+          scripts/build-camera.sh
+          ls -l build/camera
+          file build/camera/ISP.mediacapture
+          lipo -info build/camera/ISP.mediacapture
+          codesign -dv build/camera/ISP.mediacapture 2>&1 | head -5
+          shasum -a 256 build/camera/ISP.mediacapture
+      # The pull request's own macOS host test of provider.m. A failure is in the log, not a
+      # reason to withhold the provider: the step ends after two minutes at most.
+      - name: Provider host test (macOS)
+        ignore_failure: true
+        script: |
+          mkdir -p build/host
+          xcrun --sdk macosx clang -fno-objc-arc tests/host/CameraOutputsTest.m \
+            -framework Foundation -framework CoreMedia -framework CoreVideo -framework Accelerate \
+            -o build/host/camera-outputs > build/host/camera-outputs.build.log 2>&1
+          rc=$?; cat build/host/camera-outputs.build.log; [ $rc -eq 0 ] || exit $rc
+          perl -e 'alarm 120; exec @ARGV' build/host/camera-outputs > build/host/camera-outputs.log 2>&1
+          rc=$?; cat build/host/camera-outputs.log; echo "camera-outputs exit $rc"; exit $rc
+      # One archive, which keeps the file's mode: extract it with `tar -xf camera.tar -C build`.
+      - name: Pack
+        script: |
+          mkdir -p build/camera-4005
+          tar -cf build/camera-4005/camera.tar -C build camera
+          git rev-parse HEAD > build/camera-4005/head.txt
+          cp -f build/host/camera-outputs*.log build/camera-4005/ 2>/dev/null || true
+          ls -l build/camera-4005
+    artifacts:
+      - build/camera-4005/*
