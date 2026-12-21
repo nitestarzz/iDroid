@@ -225,6 +225,10 @@ int port_receive_waiters(int task, uint32_t name);
 int port_send_waiters(int task, uint32_t name);
 
 // --- messages ----------------------------------------------------------------------
+// XNU osfmk/ipc/ipc_policy.h, IPC_KMSG_MAX_BODY_SPACE, with the
+// 68-byte maximum Mach trailer on arm64 (osfmk/mach/message.h).
+inline constexpr uint32_t kMaxSendSize = 48u * 1024 * 1024 - 68;
+
 // mach_msg2 in scalar form: the header comes in registers, the rest from `buf`.
 struct MsgArgs {
   uint64_t options;  // mach_msg_option64_t

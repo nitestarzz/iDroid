@@ -1421,10 +1421,6 @@ uint32_t trailer_size(uint64_t options) {
 
 uint32_t desc_size(uint8_t type) { return type == 0 ? 12 : 16; }
 
-// XNU osfmk/ipc/ipc_policy.h, IPC_KMSG_MAX_BODY_SPACE, with the
-// 68-byte maximum Mach trailer on arm64 (osfmk/mach/message.h).
-constexpr uint32_t kMaxSendSize = 48u * 1024 * 1024 - 68;
-
 // The most ports one message may carry, in port, guarded-port and out-of-line port descriptors together.
 constexpr uint64_t kMaxMsgPorts = 16383;
 
