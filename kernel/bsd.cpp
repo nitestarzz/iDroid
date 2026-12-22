@@ -4134,6 +4134,9 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
     case B_terminate_with_payload: case B_abort_with_payload: {
       // abort_with_payload(reason_namespace, reason_code, payload, size, reason_string, flags)
       uint64_t str = n == B_abort_with_payload ? a[4] : a[5];
+      // terminate_with_payload names one process: XNU refuses pid <= 0 (EINVAL) before it
+      // looks at anything else. kill would take it as a process group.
+      if (n == B_terminate_with_payload && static_cast<int32_t>(a[0]) <= 0) return Sys::fail(d::EINVAL_);
       if (n == B_terminate_with_payload && static_cast<int32_t>(a[0]) != proc::self_pid()) {
         // terminate_with_payload(pid, namespace, code, payload, size, reason_string, flags):
         // another process (RunningBoard ending an app or extension): SIGKILL with a reason.
